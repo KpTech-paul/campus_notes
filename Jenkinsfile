@@ -7,6 +7,7 @@ pipeline {
     }
 
     environment {
+        DOCKER_COMPOSE = 'C:\\Users\\USER\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe'
         TEST_DATABASE_URL = 'mysql+pymysql://campus_user:campus_password@db:3306/campus_notes_test'
     }
 
@@ -19,23 +20,23 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                bat 'docker compose build'
+                bat '"%DOCKER_COMPOSE%" build'
             }
         }
 
         stage('Start MySQL') {
             steps {
                 bat '''
-                    docker compose up -d db
+                    "%DOCKER_COMPOSE%" up -d db
 
                     for /L %%i in (1,1,40) do (
-                        docker compose exec -T db mysqladmin ping -h 127.0.0.1 -uroot -proot_password_change_me --silent >NUL 2>&1
+                        "%DOCKER_COMPOSE%" exec -T db mysqladmin ping -h 127.0.0.1 -uroot -proot_password_change_me --silent >NUL 2>&1
                         if not errorlevel 1 exit /b 0
                         timeout /t 3 /nobreak >NUL
                     )
 
                     echo MySQL failed to become ready.
-                    docker compose logs db
+                    "%DOCKER_COMPOSE%" logs db
                     exit /b 1
                 '''
             }
@@ -44,7 +45,7 @@ pipeline {
         stage('Prepare Test Database') {
             steps {
                 bat '''
-                    docker compose exec -T db mysql -uroot -proot_password_change_me -e "CREATE DATABASE IF NOT EXISTS campus_notes_test; GRANT ALL PRIVILEGES ON campus_notes_test.* TO 'campus_user'@'%%'; FLUSH PRIVILEGES;"
+                    "%DOCKER_COMPOSE%" exec -T db mysql -uroot -proot_password_change_me -e "CREATE DATABASE IF NOT EXISTS campus_notes_test; GRANT ALL PRIVILEGES ON campus_notes_test.* TO 'campus_user'@'%%'; FLUSH PRIVILEGES;"
                 '''
             }
         }
@@ -52,7 +53,7 @@ pipeline {
         stage('Unit Tests') {
             steps {
                 bat '''
-                    docker compose run --rm --no-deps -v "%WORKSPACE%:/app" -e TEST_DATABASE_URL=sqlite:// web python -m pytest tests/unit -v --junitxml=/app/unit-test-results.xml
+                    "%DOCKER_COMPOSE%" run --rm --no-deps -v "%WORKSPACE%:/app" -e TEST_DATABASE_URL=sqlite:// web python -m pytest tests/unit -v --junitxml=/app/unit-test-results.xml
                 '''
             }
             post {
@@ -65,7 +66,7 @@ pipeline {
         stage('Integration Tests') {
             steps {
                 bat '''
-                    docker compose run --rm -v "%WORKSPACE%:/app" -e TEST_DATABASE_URL=mysql+pymysql://campus_user:campus_password@db:3306/campus_notes_test web python -m pytest tests/integration -v --junitxml=/app/integration-test-results.xml
+                    "%DOCKER_COMPOSE%" run --rm -v "%WORKSPACE%:/app" -e TEST_DATABASE_URL=mysql+pymysql://campus_user:campus_password@db:3306/campus_notes_test web python -m pytest tests/integration -v --junitxml=/app/integration-test-results.xml
                 '''
             }
             post {
@@ -78,7 +79,7 @@ pipeline {
 
     post {
         always {
-            bat 'docker compose down -v --remove-orphans'
+            bat '"%DOCKER_COMPOSE%" down -v --remove-orphans'
         }
 
         success {
