@@ -26,19 +26,7 @@ pipeline {
 
         stage('Start MySQL') {
             steps {
-                bat '''
-                    "%DOCKER_COMPOSE%" up -d db
-
-                    for /L %%i in (1,1,40) do (
-                        "%DOCKER_COMPOSE%" exec -T db mysqladmin ping -h 127.0.0.1 -uroot -proot_password_change_me --silent >NUL 2>&1
-                        if not errorlevel 1 exit /b 0
-                        timeout /t 3 /nobreak >NUL
-                    )
-
-                    echo MySQL failed to become ready.
-                    "%DOCKER_COMPOSE%" logs db
-                    exit /b 1
-                '''
+                bat '"%DOCKER_COMPOSE%" up -d --wait --wait-timeout 120 db'
             }
         }
 

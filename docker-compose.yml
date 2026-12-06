@@ -1,7 +1,7 @@
+
 services:
   db:
     image: mysql:8.4
-    container_name: campus-notes-db
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: campus_notes
@@ -15,9 +15,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
   web:
     build: .
-    container_name: campus-notes-web
     restart: unless-stopped
     environment:
       DATABASE_URL: mysql+pymysql://campus_user:campus_password@db:3306/campus_notes
@@ -28,5 +28,6 @@ services:
       db:
         condition: service_healthy
     command: sh -c "python -m app.init_db && python run.py"
+
 volumes:
   mysql_data:
